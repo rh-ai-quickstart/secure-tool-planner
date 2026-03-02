@@ -1,0 +1,202 @@
+# =============================================================================
+# MCP Calendar Helm Chart - Unified Values
+# =============================================================================
+# This chart deploys:
+# - Calendar API (FastAPI backend)
+# - Calendar Frontend (React web UI)
+# - MCP Server (unauthenticated, for development)
+# - MCP Server Auth (OAuth-protected, for production)
+# - Keycloak (OAuth provider with PostgreSQL)
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Global settings
+# -----------------------------------------------------------------------------
+global:
+  imageRegistry: "quay.io/"
+  imagePullSecrets: []
+
+# -----------------------------------------------------------------------------
+# Cluster configuration
+# -----------------------------------------------------------------------------
+cluster_domain: "apps.example.com"
+attendees: 20
+modelName: "llama32"
+
+# -----------------------------------------------------------------------------
+# University branding
+# -----------------------------------------------------------------------------
+university:
+  name: "Redwood Digital University"
+  systemBranding: "Powered by CanopyAI"
+
+# -----------------------------------------------------------------------------
+# Calendar API configuration
+# -----------------------------------------------------------------------------
+calendarApi:
+  enabled: true
+  image:
+    repository: rhoai-genaiops/calendar-api
+    tag: v2
+    pullPolicy: IfNotPresent
+
+  replicaCount: 1
+
+  service:
+    type: ClusterIP
+    port: 8000
+    targetPort: 8000
+
+  resources:
+    requests:
+      memory: "256Mi"
+      cpu: "250m"
+    limits:
+      memory: "512Mi"
+      cpu: "500m"
+
+  persistence:
+    enabled: true
+    size: 1Gi
+    storageClass: ""
+
+  database:
+    initJob:
+      enabled: true
+
+# -----------------------------------------------------------------------------
+# Calendar Frontend configuration
+# -----------------------------------------------------------------------------
+calendarFrontend:
+  enabled: true
+  image:
+    repository: rhoai-genaiops/calendar-frontend
+    tag: v2
+    pullPolicy: IfNotPresent
+
+  replicaCount: 1
+
+  service:
+    type: ClusterIP
+    port: 8080
+    targetPort: 8080
+
+  route:
+    enabled: true
+    host: ""
+    tls:
+      enabled: true
+      termination: edge
+
+  resources:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+    limits:
+      memory: "256Mi"
+      cpu: "200m"
+
+  # API backend URL for nginx proxy
+  # If empty, will auto-generate: http://<release-name>-mcp-calendar-api:<port>
+  apiUrl: ""
+
+# -----------------------------------------------------------------------------
+# MCP Server configuration (unauthenticated)
+# -----------------------------------------------------------------------------
+calendarMcpServer:
+  enabled: true
+  image:
+    repository: rhoai-genaiops/calendar-mcp-server
+    tag: v3
+    pullPolicy: IfNotPresent
+
+  replicaCount: 1
+
+  service:
+    type: ClusterIP
+    port: 8080
+    targetPort: 8080
+
+  resources:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+    limits:
+      memory: "1Gi"
+      cpu: "200m"
+
+  config:
+    logLevel: INFO
+
+# -----------------------------------------------------------------------------
+# MCP Server Auth configuration (OAuth-protected)
+# -----------------------------------------------------------------------------
+calendarMcpServerAuth:
+  enabled: true
+  image:
+    repository: rhoai-genaiops/calendar-mcp-server-auth
+    tag: v2-auth
+    pullPolicy: IfNotPresent
+
+  replicaCount: 1
+
+  service:
+    type: ClusterIP
+    port: 8080
+    targetPort: 8080
+
+  route:
+    enabled: true
+    host: ""  # If empty, auto-generates: <release>-mcp-calendar-mcp-server-auth.<cluster_domain>
+
+  resources:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+    limits:
+      memory: "1Gi"
+      cpu: "500m"
+
+  config:
+    logLevel: INFO
+
+  # OAuth settings for Keycloak integration
+  oauth:
+    clientId: "mcp-client"
+    clientSecret: "zrqR06T0NBTct1ZP08SK8NAc8JfVRW0n"
+    scope: "mcp:tools"
+
+# -----------------------------------------------------------------------------
+# Keycloak configuration (OAuth provider)
+# -----------------------------------------------------------------------------
+keycloak:
+  enabled: true
+
+  # Number of Keycloak instances
+  instances: 1
+
+  # Hostname prefix (becomes: <hostname>.<cluster_domain>)
+  hostname: "sso"
+
+  # PostgreSQL database settings
+  database:
+    password: "keycloakdbpass"
+    storage: "10Gi"
+    image: "registry.redhat.io/rhel9/postgresql-16:1-1754433677"
+
+  # User settings for realm import
+  users:
+    sharedPassword: "thisisthepassword"
+
+# -----------------------------------------------------------------------------
+# Common configuration
+# -----------------------------------------------------------------------------
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Security context
+securityContext:
+  runAsNonRoot: true
+  # runAsUser and fsGroup are omitted to allow OpenShift to assign them automatically
+  # OpenShift will use UIDs/GIDs from the namespace's allowed range

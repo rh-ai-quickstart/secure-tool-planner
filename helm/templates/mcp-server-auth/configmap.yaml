@@ -1,0 +1,26 @@
+{{- if .Values.calendarMcpServerAuth.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "mcp-calendar.fullname" . }}-mcp-server-auth-config
+  labels:
+    {{- include "mcp-calendar.labels" . | nindent 4 }}
+    app.kubernetes.io/component: mcp-server-auth
+data:
+  # Calendar API connection
+  CALENDAR_API_BASE_URL: "http://{{ include "mcp-calendar.fullname" . }}-api:{{ .Values.calendarApi.service.port }}"
+  UNIVERSITY_NAME: {{ .Values.university.name | quote }}
+  SYSTEM_BRANDING: {{ .Values.university.systemBranding | quote }}
+  LOG_LEVEL: {{ .Values.calendarMcpServerAuth.config.logLevel | quote }}
+  # MCP Transport settings
+  MCP_TRANSPORT: "sse"
+  MCP_PORT: "8080"
+  MCP_HOST: "0.0.0.0"
+  # OAuth settings - Keycloak (internal service URLs for in-cluster communication)
+  OAUTH_ISSUER_URL: "http://keycloak-service:8080/realms/mcp-calendar"
+  OAUTH_INTROSPECTION_URL: "http://keycloak-service:8080/realms/mcp-calendar/protocol/openid-connect/token/introspect"
+  OAUTH_CLIENT_ID: {{ .Values.calendarMcpServerAuth.oauth.clientId | quote }}
+  MCP_SCOPE: {{ .Values.calendarMcpServerAuth.oauth.scope | quote }}
+  # Server URL for audience validation (must match token's audience claim)
+  SERVER_URL: "https://{{ include "mcp-calendar.fullname" . }}-mcp-server-auth.{{ .Values.cluster_domain }}"
+{{- end }}

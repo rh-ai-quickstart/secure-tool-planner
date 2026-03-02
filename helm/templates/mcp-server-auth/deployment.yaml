@@ -1,0 +1,82 @@
+{{- if .Values.calendarMcpServerAuth.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mcp-calendar.fullname" . }}-mcp-server-auth
+  labels:
+    {{- include "mcp-calendar.labels" . | nindent 4 }}
+    app.kubernetes.io/component: mcp-server-auth
+spec:
+  replicas: {{ .Values.calendarMcpServerAuth.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "mcp-calendar.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: mcp-server-auth
+  template:
+    metadata:
+      labels:
+        {{- include "mcp-calendar.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: mcp-server-auth
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.securityContext | nindent 8 }}
+      containers:
+      - name: mcp-server-auth
+        image: "{{ .Values.global.imageRegistry }}{{ .Values.calendarMcpServerAuth.image.repository }}:{{ .Values.calendarMcpServerAuth.image.tag }}"
+        imagePullPolicy: {{ .Values.calendarMcpServerAuth.image.pullPolicy }}
+        ports:
+        - containerPort: {{ .Values.calendarMcpServerAuth.service.targetPort }}
+          name: http
+        envFrom:
+        - configMapRef:
+            name: {{ include "mcp-calendar.fullname" . }}-mcp-server-auth-config
+        - secretRef:
+            name: {{ include "mcp-calendar.fullname" . }}-mcp-server-auth-secret
+        resources:
+          {{- toYaml .Values.calendarMcpServerAuth.resources | nindent 12 }}
+        livenessProbe:
+          exec:
+            command:
+            - python
+            - -c
+            - "import sys; sys.exit(0)"
+          initialDelaySeconds: 30
+          periodSeconds: 30
+        readinessProbe:
+          exec:
+            command:
+            - python
+            - -c
+            - "import sys; sys.exit(0)"
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

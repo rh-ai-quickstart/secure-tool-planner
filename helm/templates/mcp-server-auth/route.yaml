@@ -1,0 +1,27 @@
+{{- if and .Values.calendarMcpServerAuth.enabled .Values.calendarMcpServerAuth.route.enabled }}
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{ include "mcp-calendar.fullname" . }}-mcp-server-auth
+  labels:
+    {{- include "mcp-calendar.labels" . | nindent 4 }}
+    app.kubernetes.io/component: mcp-server-auth
+  annotations:
+    description: "MCP Server with OAuth authentication"
+spec:
+  {{- if .Values.calendarMcpServerAuth.route.host }}
+  host: {{ .Values.calendarMcpServerAuth.route.host }}
+  {{- else }}
+  host: {{ include "mcp-calendar.fullname" . }}-mcp-server-auth.{{ .Values.cluster_domain }}
+  {{- end }}
+  to:
+    kind: Service
+    name: {{ include "mcp-calendar.fullname" . }}-mcp-server-auth
+    weight: 100
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+  wildcardPolicy: None
+{{- end }}
